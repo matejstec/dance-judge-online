@@ -1,58 +1,64 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import { createRoot } from 'react-dom/client';
-import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import {createRoot} from 'react-dom/client';
+import {initializeApp} from 'firebase/app';
+import {getFirestore, doc, onSnapshot, setDoc} from 'firebase/firestore';
 import './style.css';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID
+  apiKey: "AIzaSyA_rns9AvheGdQEg0C77-v9R-TmwrlFtM8",
+  authDomain: "dance-judge-online.firebaseapp.com",
+  projectId: "dance-judge-online",
+  storageBucket: "dance-judge-online.firebasestorage.app",
+  messagingSenderId: "957103097001",
+  appId: "1:957103097001:web:9d67c8702c270195fed5b8",
+  measurementId: "G-VE2D4G3R7L"
 };
-const online = !!firebaseConfig.apiKey && !!firebaseConfig.projectId;
-const db = online ? getFirestore(initializeApp(firebaseConfig)) : null;
-const dataRef = online ? doc(db, 'competitions', 'main') : null;
-
-const initialData = {
-  competition:{name:'Moja tanečná súťaž', place:'', date:'', language:'sk'},
-  judges:[
-    {id:'A',code:'A',name:'Rozhodca A',pin:'1111'}, {id:'B',code:'B',name:'Rozhodca B',pin:'2222'},
-    {id:'C',code:'C',name:'Rozhodca C',pin:'3333'}, {id:'D',code:'D',name:'Rozhodca D',pin:'4444'},
-    {id:'E',code:'E',name:'Rozhodca E',pin:'5555'}, {id:'F',code:'F',name:'Rozhodca F',pin:'6666'},
-    {id:'G',code:'G',name:'Rozhodca G',pin:'7777'}],
-  categories:[{id:'cat1',name:'Juniori I D LAT',round:'final',advancing:6,dances:['Samba','Cha Cha','Rumba','Jive'],active:true}],
-  competitors:[1,2,3,4,5,6].map(n=>({id:'p'+n,number:n,leader:'Partner '+n,follower:'Partnerka '+n,club:'Klub',categories:['cat1'],paid:false})),
-  marks:[], finals:[]
+const app=initializeApp(firebaseConfig); const db=getFirestore(app); const stateRef=doc(db,'systems','main');
+const uid=()=>Math.random().toString(36).slice(2,10);
+const DEFAULT={
+  competition:{name:'Moja tanečná súťaž',place:'',date:'',leader:'',scrutineer:''},
+  judges:[1,2,3,4,5,6,7].map((n,i)=>({id:uid(),code:String.fromCharCode(65+i),name:'Rozhodca '+String.fromCharCode(65+i),pin:String(n).repeat(4),active:true})),
+  categories:[{id:uid(),name:'Juniori I D LAT',round:'semifinal',advance:6,dances:['Samba','Cha Cha','Rumba','Jive']}],
+  couples:[1,2,3,4,5,6,7,8].map(n=>({id:uid(),number:n,leader:'Partner '+n,follower:'Partnerka '+n,club:'Klub',categories:[]})),
+  prelim:{}, finals:{}, activeCategoryId:null
 };
-function loadLocal(){ try{return JSON.parse(localStorage.getItem('djo-data'))||initialData}catch{return initialData} }
-function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
-function App(){
-  const [view,setView]=useState('admin'); const [data,setData]=useState(loadLocal()); const [ready,setReady]=useState(!online); const [judge,setJudge]=useState(null);
-  useEffect(()=>{ if(!online) return; return onSnapshot(dataRef, async snap=>{ if(snap.exists()) setData(snap.data()); else await setDoc(dataRef, initialData); setReady(true); });},[]);
-  async function save(next){ setData(next); localStorage.setItem('djo-data', JSON.stringify(next)); if(online) await setDoc(dataRef,next,{merge:false}); }
-  if(!ready) return <div className="wrap"><h1>Načítavam...</h1></div>;
-  return <div><header><div><h1>Dance Judge Online</h1><p>{data.competition.name} {online?'• ONLINE':'• DEMO lokálne'}</p></div><nav><button onClick={()=>setView('admin')}>Admin</button><button onClick={()=>setView('judge')}>Rozhodca</button><button onClick={()=>setView('results')}>Výsledky</button><button onClick={()=>setView('live')}>Live</button></nav></header><main className="wrap">{!online&&<div className="warn">Online zdieľanie bude fungovať až po nastavení Firebase premenných vo Verceli.</div>}{view==='admin'&&<Admin data={data} save={save}/>} {view==='judge'&&<Judge data={data} save={save} judge={judge} setJudge={setJudge}/>} {view==='results'&&<Results data={data}/>} {view==='live'&&<Live data={data}/>}</main></div>
-}
-function Admin({data,save}){
-  const cat=data.categories[0];
-  function upd(path,val){ const n=structuredClone(data); if(path[0]==='competition') n.competition[path[1]]=val; save(n); }
-  function addPair(){ const n=structuredClone(data); const num=(Math.max(0,...n.competitors.map(c=>+c.number||0))+1); n.competitors.push({id:'p'+Date.now(),number:num,leader:'Partner',follower:'Partnerka',club:'',categories:[cat.id],paid:false}); save(n); }
-  function updComp(id,k,v){ const n=structuredClone(data); const c=n.competitors.find(x=>x.id===id); c[k]=v; save(n); }
-  function updCat(k,v){ const n=structuredClone(data); n.categories[0][k]=v; save(n); }
-  function reset(){ if(confirm('Naozaj resetovať dáta?')) save(initialData); }
-  return <section><h2>Admin</h2><div className="grid"><label>Názov súťaže<input value={data.competition.name} onChange={e=>upd(['competition','name'],e.target.value)}/></label><label>Miesto<input value={data.competition.place} onChange={e=>upd(['competition','place'],e.target.value)}/></label><label>Dátum<input value={data.competition.date} onChange={e=>upd(['competition','date'],e.target.value)}/></label></div><h3>Kategória</h3><div className="grid"><label>Názov<input value={cat.name} onChange={e=>updCat('name',e.target.value)}/></label><label>Kolo<select value={cat.round} onChange={e=>updCat('round',e.target.value)}><option value="prelim">Predkolo</option><option value="final">Finále</option></select></label><label>Tance<input value={cat.dances.join(', ')} onChange={e=>updCat('dances',e.target.value.split(',').map(x=>x.trim()).filter(Boolean))}/></label></div><h3>Páry</h3><button onClick={addPair}>+ Pridať pár</button><table><thead><tr><th>Č.</th><th>Partner</th><th>Partnerka</th><th>Klub</th><th>Zapl.</th></tr></thead><tbody>{data.competitors.map(c=><tr key={c.id}><td><input value={c.number} onChange={e=>updComp(c.id,'number',e.target.value)}/></td><td><input value={c.leader} onChange={e=>updComp(c.id,'leader',e.target.value)}/></td><td><input value={c.follower} onChange={e=>updComp(c.id,'follower',e.target.value)}/></td><td><input value={c.club} onChange={e=>updComp(c.id,'club',e.target.value)}/></td><td><input type="checkbox" checked={c.paid} onChange={e=>updComp(c.id,'paid',e.target.checked)}/></td></tr>)}</tbody></table><h3>PINy rozhodcov</h3><p>{data.judges.map(j=>`${j.code}: ${j.pin}`).join(' • ')}</p><button className="danger" onClick={reset}>Reset demo dát</button></section>
-}
-function Judge({data,save,judge,setJudge}){
-  const [pin,setPin]=useState(''); const cat=data.categories[0]; const comps=data.competitors.filter(c=>c.categories.includes(cat.id)).sort((a,b)=>+a.number-+b.number); const [dance,setDance]=useState(cat.dances[0]);
-  if(!judge) return <section className="card"><h2>Prihlásenie rozhodcu</h2><input placeholder="PIN" value={pin} onChange={e=>setPin(e.target.value)} inputMode="numeric"/><button onClick={()=>{const j=data.judges.find(x=>x.pin===pin); j?setJudge(j):alert('Nesprávny PIN')}}>Prihlásiť</button></section>;
-  function mark(compId,val){ const n=structuredClone(data); n.marks=n.marks.filter(m=>!(m.judgeId===judge.id&&m.categoryId===cat.id&&m.competitorId===compId)); n.marks.push({judgeId:judge.id,categoryId:cat.id,competitorId:compId,value:val,time:Date.now()}); save(n); }
-  function place(compId,pl){ const n=structuredClone(data); n.finals=n.finals.filter(m=>!(m.judgeId===judge.id&&m.categoryId===cat.id&&m.dance===dance&&m.competitorId===compId)); if(pl) n.finals.push({judgeId:judge.id,categoryId:cat.id,dance,competitorId:compId,place:+pl,time:Date.now()}); save(n); }
-  return <section><h2>Rozhodca {judge.code}</h2><button onClick={()=>setJudge(null)}>Odhlásiť</button><h3>{cat.name} – {cat.round==='final'?'Finále':'Predkolo'}</h3>{cat.round!=='final'?<div className="cards">{comps.map(c=>{const m=data.marks.find(x=>x.judgeId===judge.id&&x.competitorId===c.id&&x.categoryId===cat.id); return <button className={m?.value?'big active':'big'} onClick={()=>mark(c.id,!m?.value)} key={c.id}>#{c.number}<br/>{c.leader} / {c.follower}<br/>{m?.value?'✓':'-'}</button>})}</div>:<div><label>Tanec<select value={dance} onChange={e=>setDance(e.target.value)}>{cat.dances.map(d=><option key={d}>{d}</option>)}</select></label><table><tbody>{comps.map(c=>{const f=data.finals.find(x=>x.judgeId===judge.id&&x.competitorId===c.id&&x.categoryId===cat.id&&x.dance===dance); return <tr key={c.id}><td>#{c.number} {c.leader} / {c.follower}</td><td><select value={f?.place||''} onChange={e=>place(c.id,e.target.value)}><option value="">-</option>{comps.map((_,i)=><option key={i+1}>{i+1}</option>)}</select></td></tr>})}</tbody></table></div>}</section>
-}
-function calc(data){ const cat=data.categories[0], comps=data.competitors.filter(c=>c.categories.includes(cat.id)); const judges=data.judges, dances=cat.dances; const prelim=comps.map(c=>({...c,crosses:data.marks.filter(m=>m.categoryId===cat.id&&m.competitorId===c.id&&m.value).length})).sort((a,b)=>b.crosses-a.crosses||+a.number-+b.number); const final=comps.map(c=>{const vals=[]; for(const d of dances){ const arr=judges.map(j=>data.finals.find(f=>f.categoryId===cat.id&&f.dance===d&&f.judgeId===j.id&&f.competitorId===c.id)?.place).filter(Boolean); vals.push(arr.length?arr.reduce((a,b)=>a+b,0)/arr.length:99);} return {...c,danceAvg:vals,total:vals.reduce((a,b)=>a+b,0)}}).sort((a,b)=>a.total-b.total||+a.number-+b.number).map((x,i)=>({...x,rank:i+1})); return {prelim,final}; }
-function Results({data}){ const r=calc(data); return <section><h2>Výsledky</h2><h3>Predkolo</h3><table><tbody>{r.prelim.map((c,i)=><tr key={c.id}><td>{i+1}.</td><td>#{c.number}</td><td>{c.leader} / {c.follower}</td><td>{c.crosses} krížikov</td></tr>)}</tbody></table><h3>Finále</h3><table><tbody>{r.final.map(c=><tr key={c.id}><td>{c.rank}.</td><td>#{c.number}</td><td>{c.leader} / {c.follower}</td><td>{c.total.toFixed(2)}</td></tr>)}</tbody></table></section> }
-function Live({data}){return <section className="live"><h2>{data.competition.name}</h2><Results data={data}/></section>}
+DEFAULT.activeCategoryId=DEFAULT.categories[0].id; DEFAULT.couples.forEach(c=>c.categories=[DEFAULT.activeCategoryId]);
+function key(...a){return a.join('|')}
+function App(){const [data,setData]=useState(null),[ready,setReady]=useState(false),[view,setView]=useState('admin'),[judge,setJudge]=useState(null);
+ useEffect(()=>onSnapshot(stateRef,async s=>{if(!s.exists()) await setDoc(stateRef,DEFAULT); else {setData(s.data()); setReady(true)}}),[]);
+ const save=async d=>{setData(d); await setDoc(stateRef,d)};
+ if(!ready||!data)return <div className="loading">Pripája Firebase…</div>;
+ return <><Header view={view} setView={setView}/><main><Status data={data}/>{view==='admin'&&<Admin data={data} save={save}/>} {view==='judge'&&<Judge data={data} save={save} judge={judge} setJudge={setJudge}/>} {view==='results'&&<Results data={data}/>} {view==='live'&&<Live data={data}/>}</main></>}
+function Header({view,setView}){return <header><div><h1>Dance Judge Online</h1><p>Online systém hodnotenia tanečného športu</p></div><nav>{['admin','judge','results','live'].map(v=><button className={view===v?'on':''} onClick={()=>setView(v)} key={v}>{({admin:'Admin',judge:'Rozhodca',results:'Výsledky',live:'Live'})[v]}</button>)}</nav></header>}
+function Status({data}){return <div className="notice">Firebase pripojený ✅ • Súťaž: <b>{data.competition.name}</b></div>}
+function Admin({data,save}){const cat=data.categories.find(c=>c.id===data.activeCategoryId)||data.categories[0]; const update=x=>save({...data,...x});
+ const addCat=()=>{let c={id:uid(),name:'Nová kategória',round:'semifinal',advance:6,dances:['Samba','Cha Cha','Rumba','Jive']}; save({...data,categories:[...data.categories,c],activeCategoryId:c.id})};
+ const addCouple=()=>save({...data,couples:[...data.couples,{id:uid(),number:nextNo(data.couples),leader:'',follower:'',club:'',categories:cat?[cat.id]:[]}]});
+ return <section className="card"><h2>Admin</h2><h3>Súťaž</h3><div className="grid3"><Input label="Názov" v={data.competition.name} set={v=>update({competition:{...data.competition,name:v}})}/><Input label="Miesto" v={data.competition.place} set={v=>update({competition:{...data.competition,place:v}})}/><Input label="Dátum" v={data.competition.date} set={v=>update({competition:{...data.competition,date:v}})}/></div>
+ <h3>Kategórie</h3><div className="row"><select value={cat?.id||''} onChange={e=>update({activeCategoryId:e.target.value})}>{data.categories.map(c=><option value={c.id}>{c.name}</option>)}</select><button onClick={addCat}>+ Pridať kategóriu</button><button className="danger" onClick={()=>{if(confirm('Vymazať kategóriu?')) save({...data,categories:data.categories.filter(c=>c.id!==cat.id),activeCategoryId:data.categories.find(c=>c.id!==cat.id)?.id||''})}}>Vymazať</button></div>
+ {cat&&<div className="grid4"><Input label="Názov kategórie" v={cat.name} set={v=>save({...data,categories:data.categories.map(c=>c.id===cat.id?{...c,name:v}:c)})}/><label>Kolo<select value={cat.round} onChange={e=>save({...data,categories:data.categories.map(c=>c.id===cat.id?{...c,round:e.target.value}:c)})}><option value="prelim">Predkolo</option><option value="semifinal">Semifinále</option><option value="final">Finále</option></select></label><Input label="Postupuje" type="number" v={cat.advance} set={v=>save({...data,categories:data.categories.map(c=>c.id===cat.id?{...c,advance:Number(v)||6}:c)})}/><Input label="Tance čiarkou" v={cat.dances.join(', ')} set={v=>save({...data,categories:data.categories.map(c=>c.id===cat.id?{...c,dances:v.split(',').map(x=>x.trim()).filter(Boolean)}:c)})}/></div>}
+ <h3>Páry a zaradenie do kategórií</h3><button onClick={addCouple}>+ Pridať pár</button><div className="tablewrap"><table><thead><tr><th>Č.</th><th>Partner</th><th>Partnerka</th><th>Klub</th><th>Kategórie</th><th></th></tr></thead><tbody>{data.couples.map(p=><tr><td><input value={p.number} onChange={e=>save({...data,couples:data.couples.map(x=>x.id===p.id?{...x,number:e.target.value}:x)})}/></td><td><input value={p.leader} onChange={e=>save({...data,couples:data.couples.map(x=>x.id===p.id?{...x,leader:e.target.value}:x)})}/></td><td><input value={p.follower} onChange={e=>save({...data,couples:data.couples.map(x=>x.id===p.id?{...x,follower:e.target.value}:x)})}/></td><td><input value={p.club} onChange={e=>save({...data,couples:data.couples.map(x=>x.id===p.id?{...x,club:e.target.value}:x)})}/></td><td>{data.categories.map(c=><label className="chk"><input type="checkbox" checked={(p.categories||[]).includes(c.id)} onChange={e=>{let cats=e.target.checked?[...(p.categories||[]),c.id]:(p.categories||[]).filter(id=>id!==c.id); save({...data,couples:data.couples.map(x=>x.id===p.id?{...x,categories:cats}:x)})}}/> {c.name}</label>)}</td><td><button className="danger" onClick={()=>save({...data,couples:data.couples.filter(x=>x.id!==p.id)})}>X</button></td></tr>)}</tbody></table></div>
+ <h3>Rozhodcovia</h3><div className="tablewrap"><table><thead><tr><th>Kód</th><th>Meno</th><th>PIN</th><th>Aktívny</th></tr></thead><tbody>{data.judges.map(j=><tr><td>{j.code}</td><td><input value={j.name} onChange={e=>save({...data,judges:data.judges.map(x=>x.id===j.id?{...x,name:e.target.value}:x)})}/></td><td><input value={j.pin} onChange={e=>save({...data,judges:data.judges.map(x=>x.id===j.id?{...x,pin:e.target.value}:x)})}/></td><td><input type="checkbox" checked={j.active} onChange={e=>save({...data,judges:data.judges.map(x=>x.id===j.id?{...x,active:e.target.checked}:x)})}/></td></tr>)}</tbody></table></div>
+ </section>}
+function Judge({data,save,judge,setJudge}){const [pin,setPin]=useState(''),[catId,setCatId]=useState(data.activeCategoryId),[dance,setDance]=useState(''); const cat=data.categories.find(c=>c.id===catId)||data.categories[0]; useEffect(()=>{if(cat&&!dance)setDance(cat.dances[0])},[catId]);
+ if(!judge)return <section className="card small"><h2>Prihlásenie rozhodcu</h2><input placeholder="PIN" value={pin} onChange={e=>setPin(e.target.value)}/><button onClick={()=>{let j=data.judges.find(x=>x.pin===pin&&x.active); if(j)setJudge(j); else alert('Nesprávny PIN')}}>Prihlásiť</button></section>;
+ const couples=couplesIn(data,catId); const finalists=getFinalists(data,catId); const isFinal=cat.round==='final';
+ return <section className="card"><h2>Rozhodca {judge.code} - {judge.name}</h2><button onClick={()=>setJudge(null)}>Odhlásiť</button><div className="grid3"><label>Kategória<select value={catId} onChange={e=>{setCatId(e.target.value);setDance('')}}>{data.categories.map(c=><option value={c.id}>{c.name}</option>)}</select></label><label>Tanec<select value={dance} onChange={e=>setDance(e.target.value)}>{cat.dances.map(d=><option>{d}</option>)}</select></label><label>Kolo<input disabled value={cat.round==='final'?'Finále':'Predkolo / Semifinále'}/></label></div>
+ {!isFinal?<PrelimJudge data={data} save={save} cat={cat} dance={dance} judge={judge} couples={couples}/>:<FinalJudge data={data} save={save} cat={cat} dance={dance} judge={judge} couples={finalists}/>}</section>}
+function PrelimJudge({data,save,cat,dance,judge,couples}){const toggle=p=>{let k=key(cat.id,dance,judge.id,p.id); let prelim={...(data.prelim||{})}; prelim[k]=!prelim[k]; save({...data,prelim})}; return <><h3>{cat.name} • {dance} • klikni na čísla párov pre krížik</h3><div className="numbers">{couples.map(p=>{let on=!!data.prelim?.[key(cat.id,dance,judge.id,p.id)]; return <button className={on?'cross on':'cross'} onClick={()=>toggle(p)}>#{p.number}{on?' ×':''}</button>})}</div></>}
+function FinalJudge({data,save,cat,dance,judge,couples}){const setPlace=(p,place)=>{let finals={...(data.finals||{})}; finals[key(cat.id,dance,judge.id,p.id)]=place; save({...data,finals})}; return <><h3>{cat.name} • Finále • {dance}</h3><table><thead><tr><th>Č.</th><th>Pár</th><th>Poradie</th></tr></thead><tbody>{couples.map(p=><tr><td>{p.number}</td><td>{p.leader} - {p.follower}</td><td><select value={data.finals?.[key(cat.id,dance,judge.id,p.id)]||''} onChange={e=>setPlace(p,Number(e.target.value))}><option value="">-</option>{couples.map((_,i)=><option value={i+1}>{i+1}</option>)}</select></td></tr>)}</tbody></table></>}
+function Results({data}){const [catId,setCatId]=useState(data.activeCategoryId); const cat=data.categories.find(c=>c.id===catId)||data.categories[0]; return <section className="card"><h2>Výsledky</h2><select value={catId} onChange={e=>setCatId(e.target.value)}>{data.categories.map(c=><option value={c.id}>{c.name}</option>)}</select><PrelimResults data={data} cat={cat}/><FinalResults data={data} cat={cat}/></section>}
+function Live({data}){return <Results data={data}/>}
+function PrelimResults({data,cat}){let rows=prelimRows(data,cat.id); let judges=data.judges.filter(j=>j.active); return <><h3>Hodnotenie predkola / semifinále</h3><div className="tablewrap"><table><thead><tr><th>Č.p.</th><th>Pár</th>{cat.dances.map(d=><th>{d}<br/>{judges.map(j=>j.code).join('')}</th>)}<th>Suma</th><th>Umiest.</th><th>Postup</th></tr></thead><tbody>{rows.map((r,i)=><tr className={i<cat.advance?'advance':''}><td>{r.number}</td><td><b>{r.leader} - {r.follower}</b><br/>{r.club}</td>{cat.dances.map(d=><td className="mono">{judges.map(j=>data.prelim?.[key(cat.id,d,j.id,r.id)]?'X':'.').join('')}</td>)}<td>{r.sum}</td><td>{i+1}</td><td>{i<cat.advance?'Y':'-'}</td></tr>)}</tbody></table></div></>}
+function FinalResults({data,cat}){let judges=data.judges.filter(j=>j.active), finalists=getFinalists(data,cat.id); if(!finalists.length)return null; let overall=overallFinal(data,cat,finalists,judges); return <><h3>Finále - skating</h3>{cat.dances.map(d=><DanceFinalTable key={d} data={data} cat={cat} dance={d} couples={finalists} judges={judges}/>) }<h3>Celkové poradie</h3><table><thead><tr><th>Umiest.</th><th>Č.p.</th><th>Pár</th><th>Klub</th><th>Tance</th><th>Body</th></tr></thead><tbody>{overall.map((r,i)=><tr><td>{i+1}</td><td>{r.number}</td><td>{r.leader} - {r.follower}</td><td>{r.club}</td><td>{r.places.join(' / ')}</td><td>{r.total}</td></tr>)}</tbody></table></>}
+function DanceFinalTable({data,cat,dance,couples,judges}){let rows=dancePlaces(data,cat,dance,couples,judges); return <><h4>{dance}</h4><div className="tablewrap"><table><thead><tr><th>Pár</th>{judges.map(j=><th>{j.code}</th>)}{couples.map((_,i)=><th>1-{i+1}</th>)}<th>Umiestnenie</th></tr></thead><tbody>{rows.map(r=><tr><td><b>{r.number}</b> {r.leader} - {r.follower}<br/>{r.club}</td>{judges.map(j=><td>{data.finals?.[key(cat.id,dance,j.id,r.id)]||'-'}</td>)}{r.counts.map(c=><td>{c||'---'}</td>)}<td>{r.place}</td></tr>)}</tbody></table></div></>}
+function prelimRows(data,catId){let cat=data.categories.find(c=>c.id===catId), judges=data.judges.filter(j=>j.active), couples=couplesIn(data,catId); return couples.map(p=>{let sum=0; for(let d of cat.dances)for(let j of judges)if(data.prelim?.[key(catId,d,j.id,p.id)])sum++; return {...p,sum}}).sort((a,b)=>b.sum-a.sum||Number(a.number)-Number(b.number))}
+function getFinalists(data,catId){let cat=data.categories.find(c=>c.id===catId); return prelimRows(data,catId).slice(0,cat?.advance||6)}
+function dancePlaces(data,cat,dance,couples,judges){let n=couples.length, majority=Math.floor(judges.length/2)+1; let arr=couples.map(p=>{let marks=judges.map(j=>Number(data.finals?.[key(cat.id,dance,j.id,p.id)]||0)).filter(Boolean); let counts=[]; for(let k=1;k<=n;k++){let c=marks.filter(m=>m<=k).length; let s=marks.filter(m=>m<=k).reduce((a,b)=>a+b,0); counts.push(c>=majority?`${c}(${s})`:c)} return {...p,marks,counts,sum:marks.reduce((a,b)=>a+b,0)}});
+ arr.sort((a,b)=>compareSkating(a,b,n,majority)); return arr.map((r,i)=>({...r,place:i+1}));}
+function compareSkating(a,b,n,majority){for(let k=1;k<=n;k++){let ac=a.marks.filter(m=>m<=k), bc=b.marks.filter(m=>m<=k); if(ac.length>=majority||bc.length>=majority){if(ac.length!==bc.length)return bc.length-ac.length; let as=ac.reduce((x,y)=>x+y,0), bs=bc.reduce((x,y)=>x+y,0); if(as!==bs)return as-bs;}} return a.sum-b.sum||Number(a.number)-Number(b.number)}
+function overallFinal(data,cat,couples,judges){let byDance={}; for(let d of cat.dances) byDance[d]=dancePlaces(data,cat,d,couples,judges); return couples.map(p=>{let places=cat.dances.map(d=>byDance[d].find(x=>x.id===p.id)?.place||999); return {...p,places,total:places.reduce((a,b)=>a+b,0)}}).sort((a,b)=>a.total-b.total||Number(a.number)-Number(b.number))}
+function couplesIn(data,catId){return data.couples.filter(p=>(p.categories||[]).includes(catId)).sort((a,b)=>Number(a.number)-Number(b.number))}
+function nextNo(c){return Math.max(0,...c.map(x=>Number(x.number)||0))+1}
+function Input({label,v,set,type='text'}){return <label>{label}<input type={type} value={v??''} onChange={e=>set(e.target.value)}/></label>}
 createRoot(document.getElementById('root')).render(<App/>);
