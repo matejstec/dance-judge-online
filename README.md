@@ -1,26 +1,13 @@
-# Dance Judge Online
+# Dance Judge System Complete
 
-Online systém pre hodnotenie tanečného športu.
+Online systém pre tanečný šport:
+- Admin: súťaže, kategórie, páry, rozhodcovia, PINy
+- Rozhodcovia: predkolá krížiky, finále poradie
+- Výsledky: postup 6 finalistov, finálové poradie cez zjednodušený Skating systém
+- Firebase Firestore online synchronizácia
 
-## Funkcie
-- max. 7 rozhodcov A-G
-- PIN prihlasovanie
-- predkolo: krížiky
-- finále: poradie
-- výsledky a live obrazovka
-- iPhone / Android / počítač
-- pripravené na Vercel
+## Nasadenie na Vercel
+Nahraj na GitHub a importuj projekt vo Verceli. Firebase config je už vložený v `src/App.jsx`.
 
-## PINy
-A 1111, B 2222, C 3333, D 4444, E 5555, F 6666, G 7777
-
-## Dôležité
-Bez Firebase premenných ide aplikácia len ako demo lokálne v jednom prehliadači.
-Pre reálne online hodnotenie viacerých rozhodcov treba nastaviť Firebase Firestore.
-
-## Lokálne spustenie
-npm install
-npm run dev
-
-## Vercel build
-npm run build
+## Poznámka
+Firestore musí byť vytvorený v test mode alebo musia byť nastavené pravidlá, ktoré povoľujú čítanie/zápis.
